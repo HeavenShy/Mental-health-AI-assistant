@@ -65,6 +65,59 @@
     border: 1px solid #f5c6cb;
     border-radius: 4px;
   }
+  .register-link {
+    text-align: center;
+    margin-top: 20px;
+  }
+  .btn-register {
+    background-color: #28a745;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    width: 100%;
+    display: block;
+    text-align: center;
+    text-decoration: none;
+  }
+  .btn-register:hover {
+    background-color: #218838;
+    text-decoration: none;
+    color: white;
+  }
+  .or-divider {
+    text-align: center;
+    margin: 20px 0;
+    position: relative;
+  }
+  .or-divider:before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 45%;
+    height: 1px;
+    background-color: #ddd;
+  }
+  .or-divider:after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 45%;
+    height: 1px;
+    background-color: #ddd;
+  }
+  .or-text {
+    background-color: white;
+    padding: 0 10px;
+    position: relative;
+    z-index: 1;
+    color: #777;
+  }
 </style>
 {% endblock %}
 
@@ -88,6 +141,14 @@
         </div>
         <button type="submit">Login</button>
       </form>
+      
+      <div class="or-divider">
+        <span class="or-text">OR</span>
+      </div>
+      
+      <div class="register-link">
+        <a href="{% url 'register' %}" class="btn-register">Create New Account</a>
+      </div>
     </div>
   </div>
 </div>
