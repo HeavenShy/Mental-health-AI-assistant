@@ -5,6 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <title>{% block title %}{% endblock %}</title>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <style>
+      /* Common color scheme */
+      .bg-primary, .btn-primary, .card-header.bg-primary {
+        background-color: #4e73df !important;
+        border-color: #4e73df !important;
+      }
+
+      .text-primary {
+        color: #4e73df !important;
+      }
+
+      .btn-primary:hover {
+        background-color: #3c5ec9 !important;
+        border-color: #3c5ec9 !important;
+      }
+
+      .btn-success {
+        background-color: #28a745 !important;
+        border-color: #28a745 !important;
+      }
+
+      .btn-info {
+        background-color: #17a2b8 !important;
+        border-color: #17a2b8 !important;
+      }
+
+      .nav-link {
+        color: #4e73df;
+      }
+
+      .nav-link:hover {
+        color: #3c5ec9;
+      }
+    </style>
     {% block styles %}{% endblock %}
   </head>
   <body>
