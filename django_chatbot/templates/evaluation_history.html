@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}Evaluation History{% endblock %}
+
+{% block styles %}
+<style>
+  .history-container {
+    max-width: 800px;
+    margin: 30px auto;
+  }
+  
+  .card {
+    margin-bottom: 20px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  }
+  
+  .risk-high {
+    color: #dc3545;
+    font-weight: bold;
+  }
+  
+  .risk-low {
+    color: #28a745;
+    font-weight: bold;
+  }
+  
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="history-container">
+  <h1 class="mb-4">Evaluation History</h1>
+  
+  {% if user.is_authenticated %}
+    <div class="card">
+      <div class="card-header bg-primary text-white">
+        <b>{{ user.username }}'s Evaluation History</b>
+      </div>
+      <div class="card-body">
+        {% if evaluations %}
+          <div class="list-group">
+            {% for eval in evaluations %}
+              <a href="{% url 'view_evaluation' eval.id %}" class="list-group-item list-group-item-action">
+                <div class="d-flex w-100 justify-content-between">
+                  <h5 class="mb-1">Evaluation from {{ eval.created_at|date:"F j, Y" }}</h5>
+                  <small>Risk: <span class="{% if eval.risk == 'high' %}risk-high{% else %}risk-low{% endif %}">{{ eval.risk|upper }}</span></small>
+                </div>
+                <p class="mb-1">{{ eval.analysis|truncatechars:100 }}</p>
+                <small>{{ eval.created_at|time:"g:i A" }}</small>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <h4>No evaluations yet</h4>
+            <p class="text-muted">Your evaluation history will appear here after you complete your first evaluation.</p>
+            <a href="{% url 'chatbot' %}" class="btn btn-primary mt-3">Go to Chat</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+    
+    <div class="mt-4">
+      <a href="{% url 'chatbot' %}" class="btn btn-primary">Return to Chat</a>
+    </div>
+  {% else %}
+    <div class="alert alert-warning">
+      Please <a href="{% url 'login' %}">login</a> to view your evaluation history.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

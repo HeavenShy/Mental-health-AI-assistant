@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}View Evaluation{% endblock %}
+
+{% block styles %}
+<style>
+  .evaluation-container {
+    max-width: 800px;
+    margin: 30px auto;
+  }
+  
+  .card {
+    margin-bottom: 20px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  }
+  
+  .risk-high {
+    background-color: #f8d7da;
+    color: #721c24;
+  }
+  
+  .risk-low {
+    background-color: #d4edda;
+    color: #155724;
+  }
+  
+  .navigation-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="evaluation-container">
+  <h1 class="mb-4">Evaluation Details</h1>
+  
+  {% if user.is_authenticated and evaluation.user == user %}
+  <div class="card">
+    <div class="card-header bg-primary text-white">
+      <b>Evaluation Information</b>
+    </div>
+    <div class="card-body">
+      <p><strong>Date:</strong> {{ evaluation.created_at }}</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header bg-primary text-white">
+      <b>Mental Situation Analysis</b>
+    </div>
+    <div class="card-body">
+      {{ evaluation.analysis|linebreaks }}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header {% if evaluation.risk == 'high' %}risk-high{% else %}risk-low{% endif %}">
+      <b>Risk Assessment: {{ evaluation.risk|upper }}</b>
+    </div>
+    <div class="card-body {% if evaluation.risk == 'high' %}risk-high{% else %}risk-low{% endif %}">
+      <p>{{ evaluation.risk_explanation }}</p>
+      
+      {% if evaluation.risk == 'high' %}
+      <div class="alert alert-danger mt-3">
+        <strong>Resources:</strong> If you're experiencing a mental health emergency, please contact your local emergency services or a mental health crisis hotline immediately.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="navigation-buttons">
+    <a href="{% url 'evaluation_history' %}" class="btn btn-primary">Back to History</a>
+    <a href="{% url 'chatbot' %}" class="btn btn-secondary">Return to Chat</a>
+  </div>
+  {% else %}
+  <div class="alert alert-warning">
+    Please <a href="{% url 'login' %}">login</a> to view this evaluation or you may not have access to view this evaluation.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
