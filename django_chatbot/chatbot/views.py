@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from google import genai
+from google.genai import types
 
 from django.contrib import auth
 from django.contrib.auth.models import User
@@ -14,7 +15,10 @@ client = genai.Client(api_key=Gemini_api_key)
 
 def ask_AI(message):
     response = client.models.generate_content(
-        model="gemini-2.5-flash", contents=message
+        model="gemini-2.5-flash",
+        contents=message,
+        config = types.GenerateContentConfig(
+            system_instruction="You are a psychological counselor. You need to understand the psychological state of the clients and help them solve their psychological problems.")
     )
     answer = response.text
     return answer
