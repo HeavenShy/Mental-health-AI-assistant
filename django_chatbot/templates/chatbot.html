@@ -4,11 +4,14 @@
 <style>
     body, html {
       height: 100%;
+      margin: 0;
+      padding: 0;
     }
 
     .messages-box {
       flex: 1;
       overflow-y: auto;
+      padding-bottom: 70px; /* Space for the message form */
     }
 
     .messages-list {
@@ -43,100 +46,231 @@
       right: 0;
       padding: 10px;
       background-color: #f8f9fa;
+      border-top: 1px solid #dee2e6;
     }
 
     .message-input {
       flex: 1;
-      border-radius: 0;
-      border-right: none;
+      border-radius: 20px;
+      padding: 10px 15px;
+      margin-right: 10px;
     }
 
     .btn-send {
-      border-radius: 0;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .chat-container {
-      height: 100%;
+      height: 100vh;
       display: flex;
       flex-direction: column;
+    }
+
+    .error-message {
+      background-color: #f8d7da;
+      color: #721c24;
+      padding: 10px;
+      margin-bottom: 15px;
+      border-radius: 5px;
+    }
+
+    .action-buttons {
+      position: fixed;
+      bottom: 70px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .action-btn {
+      margin-bottom: 10px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      padding: 8px 16px;
+      text-align: center;
+      font-weight: bold;
+      transition: all 0.3s ease;
+    }
+
+    .action-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+
+    .btn-evaluate {
+      background-color: #28a745;
+      border-color: #28a745;
+      color: white;
+    }
+
+    .btn-view {
+      background-color: #17a2b8;
+      border-color: #17a2b8;
+      color: white;
+    }
+
+    .card-header-custom {
+      background-color: #4e73df;
+      color: white;
+      padding: 15px;
+      border-radius: 0;
+    }
+
+    .welcome-section {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 15px;
+      background-color: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+    }
+
+    .welcome-text {
+      font-weight: bold;
+      color: #4a4a4a;
+    }
+
+    .nav-link {
+      color: #4e73df;
+      text-decoration: none;
+      margin-left: 15px;
+      font-weight: bold;
+      transition: color 0.2s ease;
+    }
+
+    .nav-link:hover {
+      color: #224abe;
+      text-decoration: none;
+    }
+
+    /* Add custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 3px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #555;
     }
   </style>
 {% endblock %}
 
-
 {% block content %}
 <div class="chat-container">
-  <div class="card flex-grow-1">
-    <div class="card-header bg-primary text-white">Mental Health AI Assistant</div>
-    {% if user.is_authenticated %}
-    <div class="card-header bg-primary text-white"><b>Welcome, {{user.username}}</b>   <a style="color: yellow;" href="logout">Logout</a></div>
-    {% else %}
-    <div class="card-header bg-primary text-white"><a style="color: yellow" href="login">Login</a>   <a style="color: yellow;" href="register">Register</a></div>
+  <div class="card-header-custom">
+    <h4 class="m-0">Mental Health AI Assistant</h4>
+  </div>
+
+  {% if user.is_authenticated %}
+  <div class="welcome-section">
+    <div class="welcome-text">Welcome, {{user.username}}</div>
+    <div>
+      <a href="{% url 'logout' %}" class="nav-link">Logout</a>
+    </div>
+  </div>
+
+  <!-- Action buttons for authenticated users -->
+  <div class="action-buttons">
+    <a href="{% url 'evaluate' %}" class="btn action-btn btn-evaluate" id="evaluate-btn">
+      <i class="fas fa-brain"></i> Evaluate Mental State
+    </a>
+    <a href="{% url 'evaluation_history' %}" class="btn action-btn btn-view">
+      <i class="fas fa-history"></i> View Past Evaluations
+    </a>
+  </div>
+  {% else %}
+  <div class="welcome-section">
+    <div class="welcome-text">Welcome, Guest</div>
+    <div>
+      <a href="{% url 'login' %}" class="nav-link">Login</a>
+      <a href="{% url 'register' %}" class="nav-link">Register</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="messages-box">
+    {% if error_message %}
+    <div class="error-message">
+      {{ error_message }}
+    </div>
     {% endif %}
-    <div class="card-body messages-box">
-      
-      <ul class="list-unstyled messages-list">
-        
-        <!-- <li class="message received">
-          <div class="message-text">
-            <div class="message-sender">
-              <b>AI Chatbot</b>
-            </div>
-            <div class="message-content">
-              Hi {{user.username}}, I am your AI Chatbot, you can ask me anything.
-            </div>
-          </div>
-        </li> -->
 
-        {% for chat in chats %}
-          {% if chat.user == request.user %}
-
-            <li class="message sent">
-          <div class="message-text">
-            <div class="message-sender">
-              <b>You</b>
-            </div>
-            <div class="message-content">
-              {{chat.message}}
-            </div>
-          </div>
-        </li>
-
+    <ul class="list-unstyled messages-list">
+      {% if not chats and user.is_authenticated %}
         <li class="message received">
           <div class="message-text">
             <div class="message-sender">
               <b>AI Assistant</b>
             </div>
             <div class="message-content">
-              {{chat.response}}
+              Hello {{ user.username }}, I'm your mental health AI assistant. How are you feeling today? Feel free to share your thoughts or concerns with me.
             </div>
           </div>
         </li>
+      {% endif %}
 
-          {% endif %}
-        {% endfor %}
-        
-      </ul>
-      
-    </div>
-    <br><br>
-    <br><br>
-    <br><br>
+      {% for chat in chats %}
+        {% if chat.user == request.user %}
+
+          <li class="message sent">
+        <div class="message-text">
+          <div class="message-sender">
+            <b>You</b>
+          </div>
+          <div class="message-content">
+            {{chat.message}}
+          </div>
+        </div>
+      </li>
+
+      <li class="message received">
+        <div class="message-text">
+          <div class="message-sender">
+            <b>AI Assistant</b>
+          </div>
+          <div class="message-content">
+            {{chat.response}}
+          </div>
+        </div>
+      </li>
+
+        {% endif %}
+      {% endfor %}
+    </ul>
   </div>
-  <form class="message-form">
+
+  <form class="message-form" id="message-form">
     {%csrf_token%}
     <div class="input-group">
       <input type="text" class="form-control message-input" placeholder="Type your message...">
-      <div class="input-group-append">
-        <button type="submit" class="btn btn-primary btn-send">Send</button>
-      </div>
+      <button type="submit" class="btn btn-primary btn-send">
+        <i class="fas fa-paper-plane"></i>
+      </button>
     </div>
   </form>
 </div>
 
+<!-- Add Font Awesome for icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
 <script>
   const messagesList = document.querySelector('.messages-list');
-  const messageForm = document.querySelector('.message-form');
+  const messageForm = document.querySelector('#message-form');
   const messageInput = document.querySelector('.message-input');
 
   messageForm.addEventListener('submit', (event) => {
@@ -178,7 +312,7 @@
         messageItem.innerHTML = `
         <div class="message-text">
             <div class="message-sender">
-              <b>AI Chatbot</b>
+              <b>AI Assistant</b>
             </div>
             <div class="message-content">
                 ${response}
@@ -186,8 +320,18 @@
         </div>
           `;
         messagesList.appendChild(messageItem);
+
+        // Scroll to the bottom after receiving the response
+        messagesList.scrollTop = messagesList.scrollHeight;
       });
+
+    // Scroll to the bottom after sending a message
+    messagesList.scrollTop = messagesList.scrollHeight;
   });
 
+  // Scroll to the bottom of the messages list when the page loads
+  window.addEventListener('load', () => {
+    messagesList.scrollTop = messagesList.scrollHeight;
+  });
 </script>
 {% endblock %}
