@@ -6,19 +6,19 @@ from google.genai import types
 from django.contrib import auth
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
-from .models import Chat ,Evaluation
+from .models import Chat, Evaluation
 
 from django.utils import timezone
 
-
 Gemini_api_key = 'AIzaSyBJFFoPrvGMvCvw-G2kj6507W5gzpZ6MWU'
 client = genai.Client(api_key=Gemini_api_key)
+
 
 def ask_AI(message):
     response = client.models.generate_content(
         model="gemini-2.5-flash",
         contents=message,
-        config = types.GenerateContentConfig(
+        config=types.GenerateContentConfig(
             system_instruction="You are a psychological counselor. You need to understand the psychological state of the clients and help them solve their psychological problems.")
     )
     answer = response.text
@@ -82,17 +82,20 @@ def analyze_conversations(chats):
         "risk_explanation": risk_explanation
     }
 
-# Create your views here.
 
+# Create your views here.
+@login_required
 def chatbot(request):
-    chats = Chat.objects.filter(user=request.user)
+    chats = Chat.objects.filter(user=request.user) if request.user.is_authenticated else []
 
     if request.method == 'POST':
         message = request.POST.get('message')
         response = ask_AI(message)
 
-        chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
-        chat.save()
+        if request.user.is_authenticated:
+            chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
+            chat.save()
+
         return JsonResponse({'message': message, 'response': response})
     return render(request, 'chatbot.html', {'chats': chats})
 
@@ -136,7 +139,13 @@ def view_evaluation(request, evaluation_id):
     # Get the specific evaluation
     evaluation = get_object_or_404(Evaluation, id=evaluation_id, user=request.user)
     return render(request, 'view_evaluation.html', {'evaluation': evaluation})
+
+
 def login(request):
+    # If user is already authenticated, redirect to chatbot
+    if request.user.is_authenticated:
+        return redirect('chatbot')
+
     if request.method == 'POST':
         username = request.POST['username']
         password = request.POST['password']
@@ -150,7 +159,12 @@ def login(request):
     else:
         return render(request, 'login.html')
 
+
 def register(request):
+    # If user is already authenticated, redirect to chatbot
+    if request.user.is_authenticated:
+        return redirect('chatbot')
+
     if request.method == 'POST':
         username = request.POST['username']
         email = request.POST['email']
@@ -170,6 +184,7 @@ def register(request):
             error_message = 'Password dont match'
             return render(request, 'register.html', {'error_message': error_message})
     return render(request, 'register.html')
+
 
 def logout(request):
     auth.logout(request)

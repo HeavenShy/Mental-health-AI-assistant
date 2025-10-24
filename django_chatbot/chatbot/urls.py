@@ -1,12 +1,17 @@
 from django.urls import path
 from . import views
+from django.views.generic import RedirectView
 
 urlpatterns = [
-    path('', views.chatbot, name='chatbot'),
-    path('login', views.login, name='login'),
-    path('register', views.register, name='register'),
-    path('logout', views.logout, name='logout'),
-    path('evaluate', views.evaluate, name='evaluate'),
-    path('evaluation/history', views.evaluation_history, name='evaluation_history'),
-    path('evaluation/<int:evaluation_id>', views.view_evaluation, name='view_evaluation'),
+    # Redirect the root URL to login page
+    path('', RedirectView.as_view(pattern_name='login'), name='index'),
+
+    # Original paths
+    path('chat/', views.chatbot, name='chatbot'),
+    path('login/', views.login, name='login'),
+    path('register/', views.register, name='register'),
+    path('logout/', views.logout, name='logout'),
+    path('evaluate/', views.evaluate, name='evaluate'),
+    path('evaluation/history/', views.evaluation_history, name='evaluation_history'),
+    path('evaluation/<int:evaluation_id>/', views.view_evaluation, name='view_evaluation'),
 ]
