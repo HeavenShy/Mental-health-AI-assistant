@@ -2,6 +2,8 @@ from django.db import models
 from django.contrib.auth.models import User
 
 # Create your models here.
+
+
 class Chat(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     message = models.TextField()
@@ -22,6 +24,7 @@ class Evaluation(models.Model):
     analysis = models.TextField()
     risk = models.CharField(max_length=4, choices=RISK_CHOICES, default='low')
     risk_explanation = models.TextField()
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

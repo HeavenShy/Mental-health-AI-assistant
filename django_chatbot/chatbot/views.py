@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
+from django.db.models import Avg
 from google import genai
 from google.genai import types
 
@@ -43,11 +44,13 @@ def analyze_conversations(chats):
     1. A detailed analysis of their psychological situation (about 4-5 paragraphs)
     2. Assess if the user is at high risk (for self-harm, severe depression, etc.) or low risk
     3. A brief explanation for the risk assessment
+    4. A numeric SCORE between 0 and 100 indicating emotional well-being (higher is better)
 
     Format your response as follows:
     ANALYSIS: [detailed analysis here]
     RISK: [high/low]
     RISK_EXPLANATION: [brief explanation here]
+    SCORE: [0-100 integer]
     """
 
     response = client.models.generate_content(
@@ -61,6 +64,7 @@ def analyze_conversations(chats):
     analysis_section = ""
     risk_level = "low"  # Default to low risk
     risk_explanation = ""
+    score_value = None
 
     if "ANALYSIS:" in result and "RISK:" in result:
         sections = result.split("RISK:")
@@ -74,26 +78,41 @@ def analyze_conversations(chats):
             risk_level = 'low'  # Default to low if invalid
 
         if len(risk_parts) > 1:
-            risk_explanation = risk_parts[1].strip()
+            score_parts = risk_parts[1].split("SCORE:")
+            risk_explanation = score_parts[0].strip()
+            if len(score_parts) > 1:
+                try:
+                    score_candidate = score_parts[1].strip()
+                    # keep only digits at start
+                    score_digits = "".join(
+                        ch for ch in score_candidate if ch.isdigit())
+                    if score_digits:
+                        score_value = int(score_digits)
+                        score_value = max(0, min(100, score_value))
+                except Exception:
+                    score_value = None
 
     return {
         "analysis": analysis_section,
         "risk": risk_level,
-        "risk_explanation": risk_explanation
+        "risk_explanation": risk_explanation,
+        "score": score_value
     }
 
 
 # Create your views here.
 @login_required
 def chatbot(request):
-    chats = Chat.objects.filter(user=request.user) if request.user.is_authenticated else []
+    chats = Chat.objects.filter(
+        user=request.user) if request.user.is_authenticated else []
 
     if request.method == 'POST':
         message = request.POST.get('message')
         response = ask_AI(message)
 
         if request.user.is_authenticated:
-            chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
+            chat = Chat(user=request.user, message=message,
+                        response=response, created_at=timezone.now())
             chat.save()
 
         return JsonResponse({'message': message, 'response': response})
@@ -103,7 +122,8 @@ def chatbot(request):
 @login_required
 def evaluate(request):
     # Get the user's chat history
-    chats = Chat.objects.filter(user=request.user).order_by('-created_at')[:20]  # Get the most recent 20 chats
+    chats = Chat.objects.filter(user=request.user).order_by(
+        '-created_at')[:20]  # Get the most recent 20 chats
 
     if not chats:
         # If no chats found, redirect back with a message
@@ -119,6 +139,7 @@ def evaluate(request):
         analysis=analysis_result['analysis'],
         risk=analysis_result['risk'],
         risk_explanation=analysis_result['risk_explanation'],
+        score=analysis_result.get('score'),
         created_at=timezone.now()
     )
     evaluation.save()
@@ -130,15 +151,49 @@ def evaluate(request):
 @login_required
 def evaluation_history(request):
     # Get all evaluations for the current user
-    evaluations = Evaluation.objects.filter(user=request.user).order_by('-created_at')
+    evaluations = Evaluation.objects.filter(
+        user=request.user).order_by('-created_at')
     return render(request, 'evaluation_history.html', {'evaluations': evaluations})
 
 
 @login_required
 def view_evaluation(request, evaluation_id):
     # Get the specific evaluation
-    evaluation = get_object_or_404(Evaluation, id=evaluation_id, user=request.user)
+    evaluation = get_object_or_404(
+        Evaluation, id=evaluation_id, user=request.user)
     return render(request, 'view_evaluation.html', {'evaluation': evaluation})
+
+
+@login_required
+def evaluation_trend(request):
+    return render(request, 'evaluation_trend.html')
+
+
+@login_required
+def evaluation_trend_data(request):
+    # Last 7 days including today
+    end = timezone.now().date()
+    start = end - timezone.timedelta(days=6)
+    qs = (Evaluation.objects
+          .filter(user=request.user, created_at__date__range=(start, end), score__isnull=False)
+          .values('created_at__date')
+          .annotate(avg_score=Avg('score'))
+          .order_by('created_at__date'))
+
+    # Ensure all days are present
+    day_to_score = {item['created_at__date']: round(
+        item['avg_score'], 2) for item in qs}
+    labels = []
+    data = []
+    for i in range(7):
+        day = start + timezone.timedelta(days=i)
+        labels.append(day.strftime('%m-%d'))
+        data.append(day_to_score.get(day, None))
+
+    return JsonResponse({
+        'labels': labels,
+        'data': data,
+    })
 
 
 def login(request):

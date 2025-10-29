@@ -2,172 +2,174 @@
 
 {% block styles %}
 <style>
-    body, html {
-      height: 100%;
-      margin: 0;
-      padding: 0;
-    }
+  body,
+  html {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
 
-    .messages-box {
-      flex: 1;
-      overflow-y: auto;
-      padding-bottom: 70px; /* Space for the message form */
-    }
+  .messages-box {
+    flex: 1;
+    overflow-y: auto;
+    padding-bottom: 70px;
+    /* Space for the message form */
+  }
 
-    .messages-list {
-      padding-left: 0;
-    }
+  .messages-list {
+    padding-left: 0;
+  }
 
-    .message {
-      margin-bottom: 15px;
-      list-style: none;
-    }
+  .message {
+    margin-bottom: 15px;
+    list-style: none;
+  }
 
-    .message-text {
-      padding: 10px;
-      border-radius: 5px;
-    }
+  .message-text {
+    padding: 10px;
+    border-radius: 5px;
+  }
 
-    .sent {
-      background-color: #dcf8c6;
-      align-self: flex-end;
-    }
+  .sent {
+    background-color: #dcf8c6;
+    align-self: flex-end;
+  }
 
-    .received {
-      background-color: #f1f0f0;
-      align-self: flex-start;
-    }
+  .received {
+    background-color: #f1f0f0;
+    align-self: flex-start;
+  }
 
-    .message-form {
-      display: flex;
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      padding: 10px;
-      background-color: #f8f9fa;
-      border-top: 1px solid #dee2e6;
-    }
+  .message-form {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 10px;
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+  }
 
-    .message-input {
-      flex: 1;
-      border-radius: 20px;
-      padding: 10px 15px;
-      margin-right: 10px;
-    }
+  .message-input {
+    flex: 1;
+    border-radius: 20px;
+    padding: 10px 15px;
+    margin-right: 10px;
+  }
 
-    .btn-send {
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      padding: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+  .btn-send {
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 
-    .chat-container {
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
+  .chat-container {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
 
-    .error-message {
-      background-color: #f8d7da;
-      color: #721c24;
-      padding: 10px;
-      margin-bottom: 15px;
-      border-radius: 5px;
-    }
+  .error-message {
+    background-color: #f8d7da;
+    color: #721c24;
+    padding: 10px;
+    margin-bottom: 15px;
+    border-radius: 5px;
+  }
 
-    .action-buttons {
-      position: fixed;
-      bottom: 70px;
-      right: 20px;
-      z-index: 100;
-      display: flex;
-      flex-direction: column;
-    }
+  .action-buttons {
+    position: fixed;
+    bottom: 70px;
+    right: 20px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+  }
 
-    .action-btn {
-      margin-bottom: 10px;
-      border-radius: 10px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-      padding: 8px 16px;
-      text-align: center;
-      font-weight: bold;
-      transition: all 0.3s ease;
-    }
+  .action-btn {
+    margin-bottom: 10px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    padding: 8px 16px;
+    text-align: center;
+    font-weight: bold;
+    transition: all 0.3s ease;
+  }
 
-    .action-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-    }
+  .action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  }
 
-    .btn-evaluate {
-      background-color: #28a745;
-      border-color: #28a745;
-      color: white;
-    }
+  .btn-evaluate {
+    background-color: #28a745;
+    border-color: #28a745;
+    color: white;
+  }
 
-    .btn-view {
-      background-color: #17a2b8;
-      border-color: #17a2b8;
-      color: white;
-    }
+  .btn-view {
+    background-color: #17a2b8;
+    border-color: #17a2b8;
+    color: white;
+  }
 
-    .card-header-custom {
-      background-color: #4e73df;
-      color: white;
-      padding: 15px;
-      border-radius: 0;
-    }
+  .card-header-custom {
+    background-color: #4e73df;
+    color: white;
+    padding: 15px;
+    border-radius: 0;
+  }
 
-    .welcome-section {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 15px;
-      background-color: #f8f9fa;
-      border-bottom: 1px solid #dee2e6;
-    }
+  .welcome-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 15px;
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+  }
 
-    .welcome-text {
-      font-weight: bold;
-      color: #4a4a4a;
-    }
+  .welcome-text {
+    font-weight: bold;
+    color: #4a4a4a;
+  }
 
-    .nav-link {
-      color: #4e73df;
-      text-decoration: none;
-      margin-left: 15px;
-      font-weight: bold;
-      transition: color 0.2s ease;
-    }
+  .nav-link {
+    color: #4e73df;
+    text-decoration: none;
+    margin-left: 15px;
+    font-weight: bold;
+    transition: color 0.2s ease;
+  }
 
-    .nav-link:hover {
-      color: #224abe;
-      text-decoration: none;
-    }
+  .nav-link:hover {
+    color: #224abe;
+    text-decoration: none;
+  }
 
-    /* Add custom scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-    }
+  /* Add custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
 
-    ::-webkit-scrollbar-track {
-      background: #f1f1f1;
-    }
+  ::-webkit-scrollbar-track {
+    background: #f1f1f1;
+  }
 
-    ::-webkit-scrollbar-thumb {
-      background: #888;
-      border-radius: 3px;
-    }
+  ::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 3px;
+  }
 
-    ::-webkit-scrollbar-thumb:hover {
-      background: #555;
-    }
-  </style>
+  ::-webkit-scrollbar-thumb:hover {
+    background: #555;
+  }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -192,6 +194,9 @@
     <a href="{% url 'evaluation_history' %}" class="btn action-btn btn-view">
       <i class="fas fa-history"></i> View Past Evaluations
     </a>
+    <a href="{% url 'evaluation_trend' %}" class="btn action-btn btn-view">
+      <i class="fas fa-chart-line"></i> Mood Trend (7 Days)
+    </a>
   </div>
   {% else %}
   <div class="welcome-section">
@@ -212,22 +217,23 @@
 
     <ul class="list-unstyled messages-list">
       {% if not chats and user.is_authenticated %}
-        <li class="message received">
-          <div class="message-text">
-            <div class="message-sender">
-              <b>AI Assistant</b>
-            </div>
-            <div class="message-content">
-              Hello {{ user.username }}, I'm your mental health AI assistant. How are you feeling today? Feel free to share your thoughts or concerns with me.
-            </div>
+      <li class="message received">
+        <div class="message-text">
+          <div class="message-sender">
+            <b>AI Assistant</b>
           </div>
-        </li>
+          <div class="message-content">
+            Hello {{ user.username }}, I'm your mental health AI assistant. How are you feeling today? Feel free to
+            share your thoughts or concerns with me.
+          </div>
+        </div>
+      </li>
       {% endif %}
 
       {% for chat in chats %}
-        {% if chat.user == request.user %}
+      {% if chat.user == request.user %}
 
-          <li class="message sent">
+      <li class="message sent">
         <div class="message-text">
           <div class="message-sender">
             <b>You</b>
@@ -249,7 +255,7 @@
         </div>
       </li>
 
-        {% endif %}
+      {% endif %}
       {% endfor %}
     </ul>
   </div>

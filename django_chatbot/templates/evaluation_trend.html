@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Mood Trend (7 Days){% endblock %}
+
+{% block styles %}
+<style>
+    .trend-container {
+        max-width: 900px;
+        margin: 30px auto;
+    }
+
+    .card {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .chart-wrap {
+        position: relative;
+        height: 380px;
+    }
+
+    .nav-actions {
+        display: flex;
+        gap: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="trend-container">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="m-0">Last 7 Days Mood Score</h2>
+        <div class="nav-actions">
+            <a href="{% url 'chatbot' %}" class="btn btn-secondary">Back to Chat</a>
+            <a href="{% url 'evaluation_history' %}" class="btn btn-primary">History</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="chart-wrap">
+                <canvas id="trendChart"></canvas>
+            </div>
+            <p class="text-muted mt-3 mb-0">Score range: 0 (low) – 100 (high). Empty points indicate no evaluation that
+                day. The higher the score, the better the mood.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    async function loadTrend() {
+        const res = await fetch('{% url "evaluation_trend_data" %}');
+        const json = await res.json();
+
+        const ctx = document.getElementById('trendChart');
+        const data = {
+            labels: json.labels,
+            datasets: [{
+                label: 'Mood Score',
+                data: json.data,
+                spanGaps: true,
+                borderColor: '#4e73df',
+                backgroundColor: 'rgba(78, 115, 223, 0.15)',
+                fill: true,
+                tension: 0.25,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        };
+
+        new Chart(ctx, {
+            type: 'line',
+            data,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 0, max: 100, ticks: { stepSize: 10 } }
+                }
+            }
+        });
+    }
+
+    loadTrend();
+</script>
+{% endblock %}

@@ -12,6 +12,11 @@ urlpatterns = [
     path('register/', views.register, name='register'),
     path('logout/', views.logout, name='logout'),
     path('evaluate/', views.evaluate, name='evaluate'),
-    path('evaluation/history/', views.evaluation_history, name='evaluation_history'),
-    path('evaluation/<int:evaluation_id>/', views.view_evaluation, name='view_evaluation'),
+    path('evaluation/history/', views.evaluation_history,
+         name='evaluation_history'),
+    path('evaluation/<int:evaluation_id>/',
+         views.view_evaluation, name='view_evaluation'),
+    path('evaluation/trend/', views.evaluation_trend, name='evaluation_trend'),
+    path('evaluation/trend/data/', views.evaluation_trend_data,
+         name='evaluation_trend_data'),
 ]
