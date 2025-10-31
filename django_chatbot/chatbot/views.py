@@ -3,6 +3,12 @@ from django.http import JsonResponse
 from django.db.models import Avg
 from google import genai
 from google.genai import types
+from .models import Chat, Evaluation, OrderIntent
+from .services.flow import (
+    want_to_buy_drug, is_valid_phone, is_valid_address,
+    normalize_pay, generate_order_no, send_order_email, pay_display, PAY_HINT
+)
+
 
 from django.contrib import auth
 from django.contrib.auth.models import User
@@ -101,21 +107,184 @@ def analyze_conversations(chats):
 
 
 # Create your views here.
+# @login_required
+# def chatbot(request):
+#     chats = Chat.objects.filter(
+#         user=request.user) if request.user.is_authenticated else []
+#
+#     if request.method == 'POST':
+#         message = request.POST.get('message')
+#         response = ask_AI(message)
+#
+#         if request.user.is_authenticated:
+#             chat = Chat(user=request.user, message=message,
+#                         response=response, created_at=timezone.now())
+#             chat.save()
+#
+#         return JsonResponse({'message': message, 'response': response})
+#     return render(request, 'chatbot.html', {'chats': chats})
+
 @login_required
 def chatbot(request):
-    chats = Chat.objects.filter(
-        user=request.user) if request.user.is_authenticated else []
+    chats = Chat.objects.filter(user=request.user).order_by("created_at")
+
+
 
     if request.method == 'POST':
-        message = request.POST.get('message')
-        response = ask_AI(message)
+        message = (request.POST.get('message') or "").strip()
 
-        if request.user.is_authenticated:
-            chat = Chat(user=request.user, message=message,
-                        response=response, created_at=timezone.now())
-            chat.save()
+        cancel_keywords = ("cancel", "stop order")
 
-        return JsonResponse({'message': message, 'response': response})
+        if any(k in message.lower() for k in cancel_keywords):
+            intent = OrderIntent.objects.filter(user=request.user).order_by("-updated_at").first()
+            if intent and intent.step not in ("done", "cancel"):
+                # save the intent record
+                intent.step = "cancel"
+                intent.save()
+                reply = "Your ordering process has been cancelled. If you’d like to start again, just say 'I want to buy medicine'."
+
+            else:
+                reply = "There’s no active order to cancel."
+            return JsonResponse({'message': message, 'response': reply})
+
+        # --- Step 1: Get or create current order intent ---
+        intent = OrderIntent.objects.filter(user=request.user).order_by("-updated_at").first()
+        if not intent or intent.step in ("done", "cancel"):
+            if want_to_buy_drug(message):
+                intent = OrderIntent.objects.create(user=request.user, step="need_drug")
+                reply = "Sure, I can help you create a medicine order. Please tell me the *drug name* first."
+                return JsonResponse({'message': message, 'response': reply})
+        else:
+            # --- Step 2: Continue active order flow ---
+            if intent.step == "need_drug":
+                if not message:
+                    reply = "Please tell me the drug name so I can proceed."
+                    return JsonResponse({'message': message, 'response': reply})
+                intent.drug_name = message
+                intent.step = "need_address"
+                intent.save()
+                reply = "Got it. Please provide your *shipping address* (include city, street, and house number)."
+                return JsonResponse({'message': message, 'response': reply})
+
+            if intent.step == "need_address":
+                if not is_valid_address(message):
+                    reply = "That address seems incomplete. Please provide a more detailed address."
+                    return JsonResponse({'message': message, 'response': reply})
+                intent.address = message
+                intent.step = "need_pay"
+                intent.save()
+                reply = f"Thanks. Please choose a *payment method*. {PAY_HINT}"
+                return JsonResponse({'message': message, 'response': reply})
+
+            if intent.step == "need_pay":
+                code = normalize_pay(message)
+                if not code:
+                    reply = f"I couldn't recognize the payment method. {PAY_HINT}"
+                    return JsonResponse({'message': message, 'response': reply})
+                intent.pay_method = code
+                intent.step = "need_phone"
+                intent.save()
+                reply = "Almost done! Please provide your *phone number* for delivery contact."
+                return JsonResponse({'message': message, 'response': reply})
+
+            if intent.step == "need_phone":
+                if not is_valid_phone(message):
+                    reply = "That phone number format doesn’t look valid. Please re-enter a correct phone number."
+                    return JsonResponse({'message': message, 'response': reply})
+                intent.phone = message
+                intent.step = "confirm"
+                intent.save()
+                summary = (
+                    f"Please confirm your order details:\n"
+                    f"- Drug name: {intent.drug_name}\n"
+                    f"- Address: {intent.address}\n"
+                    f"- Payment: {pay_display(intent.pay_method)}\n"
+                    f"- Phone: {intent.phone}\n\n"
+                    "If everything is correct, reply **confirm**.\n"
+                    "If you need to change something, say e.g. 'change address: <new address>'."
+                )
+                return JsonResponse({'message': message, 'response': summary})
+
+            if intent.step == "confirm":
+                low = message.lower()
+                if "confirm" in low or "yes" in low or "ok" in low:
+                    intent.order_no = generate_order_no()
+                    intent.step = "done"
+                    intent.save()
+
+                    to_email = request.user.email or ""
+                    if to_email:
+                        try:
+                            send_order_email(
+                                to_email, intent.order_no,
+                                intent.drug_name, intent.address,
+                                intent.pay_method, intent.phone
+                            )
+                            mail_tip = f"The order details have been sent to your email: {to_email}"
+                        except Exception:
+                            mail_tip = "Email sending failed. Please check email settings."
+                    else:
+                        mail_tip = "Your account has no email bound, so the confirmation email could not be sent."
+
+                    reply = (
+                        f"✅ order created: {intent.order_no}\n"
+                        f"Drug: {intent.drug_name}\n"
+                        f"Address: {intent.address}\n"
+                        f"Payment: {pay_display(intent.pay_method)}\n"
+                        f"Phone: {intent.phone}\n\n"
+                        f"{mail_tip}\n\n"
+                        "Thank you for using our medication ordering service. Please use medication as directed by your doctor."
+                    )
+                    return JsonResponse({'message': message, 'response': reply})
+
+                # Handle edits
+                if message.lower().startswith("change address"):
+                    new_addr = message.split(":", 1)[-1].strip()
+                    if is_valid_address(new_addr):
+                        intent.address = new_addr
+                        intent.save()
+                        return JsonResponse({'message': message, 'response': "Address updated. Please reply **confirm** if everything looks good."})
+                    else:
+                        return JsonResponse({'message': message, 'response': "That address still seems incomplete. Please provide a full address."})
+
+                if message.lower().startswith("change drug"):
+                    new_drug = message.split(":", 1)[-1].strip()
+                    if new_drug:
+                        intent.drug_name = new_drug
+                        intent.save()
+                        return JsonResponse({'message': message, 'response': "Drug name updated. Please reply **confirm** if correct."})
+                    else:
+                        return JsonResponse({'message': message, 'response': "Please specify the new drug name after 'change drug:'."})
+
+                if message.lower().startswith("change pay"):
+                    code = normalize_pay(message)
+                    if code:
+                        intent.pay_method = code
+                        intent.save()
+                        return JsonResponse({'message': message, 'response': f"Payment method updated to {pay_display(code)}. Please reply **confirm**."})
+                    else:
+                        return JsonResponse({'message': message, 'response': f"Unrecognized payment method. {PAY_HINT}"})
+
+                if message.lower().startswith("change phone"):
+                    new_phone = message.split(":", 1)[-1].strip()
+                    if is_valid_phone(new_phone):
+                        intent.phone = new_phone
+                        intent.save()
+                        return JsonResponse({'message': message, 'response': "Phone number updated. Please reply **confirm** if correct."})
+                    else:
+                        return JsonResponse({'message': message, 'response': "That phone number format is invalid. Please re-enter it."})
+
+                return JsonResponse({'message': message, 'response': "Please reply **confirm** if the details are correct, or use 'change address/drug/pay/phone' to modify."})
+
+        # --- Step 3: Normal AI chat ---
+        if request.method == 'POST':
+            message = request.POST.get('message')
+            response = ask_AI(message)
+            if request.user.is_authenticated:
+                chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
+                chat.save()
+                return JsonResponse({'message': message, 'response': response})
+
     return render(request, 'chatbot.html', {'chats': chats})
 
 
