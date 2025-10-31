@@ -17,93 +17,13 @@ from .models import Chat, Evaluation
 
 from django.utils import timezone
 
+from .auto_tasks import run_evaluation_for_user
+from .service import ask_AI
+from .service import analyze_conversations
+from .auto_tasks import trigger_auto_eval
+
 Gemini_api_key = 'AIzaSyBJFFoPrvGMvCvw-G2kj6507W5gzpZ6MWU'
 client = genai.Client(api_key=Gemini_api_key)
-
-
-def ask_AI(message):
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=message,
-        config=types.GenerateContentConfig(
-            system_instruction="You are a psychological counselor. You need to understand the psychological state of the clients and help them solve their psychological problems.")
-    )
-    answer = response.text
-    return answer
-
-
-def analyze_conversations(chats):
-    # Prepare the conversation history for analysis
-    conversation_history = ""
-    for chat in chats:
-        conversation_history += f"User: {chat.message}\nAI: {chat.response}\n\n"
-
-    # Prompt for the AI to analyze the conversations
-    analysis_prompt = f"""
-    Based on the following conversation between a user and a mental health AI assistant, 
-    provide a comprehensive psychological analysis of the user's mental state.
-
-    CONVERSATION:
-    {conversation_history}
-
-    Analyze the user's mental state and provide:
-    1. A detailed analysis of their psychological situation (about 4-5 paragraphs)
-    2. Assess if the user is at high risk (for self-harm, severe depression, etc.) or low risk
-    3. A brief explanation for the risk assessment
-    4. A numeric SCORE between 0 and 100 indicating emotional well-being (higher is better)
-
-    Format your response as follows:
-    ANALYSIS: [detailed analysis here]
-    RISK: [high/low]
-    RISK_EXPLANATION: [brief explanation here]
-    SCORE: [0-100 integer]
-    """
-
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=analysis_prompt
-    )
-
-    result = response.text
-
-    # Parse the response to extract the sections
-    analysis_section = ""
-    risk_level = "low"  # Default to low risk
-    risk_explanation = ""
-    score_value = None
-
-    if "ANALYSIS:" in result and "RISK:" in result:
-        sections = result.split("RISK:")
-        analysis_section = sections[0].replace("ANALYSIS:", "").strip()
-
-        risk_parts = sections[1].split("RISK_EXPLANATION:")
-        risk_level = risk_parts[0].strip().lower()
-
-        # Validate risk level (only accept 'high' or 'low')
-        if risk_level not in ['high', 'low']:
-            risk_level = 'low'  # Default to low if invalid
-
-        if len(risk_parts) > 1:
-            score_parts = risk_parts[1].split("SCORE:")
-            risk_explanation = score_parts[0].strip()
-            if len(score_parts) > 1:
-                try:
-                    score_candidate = score_parts[1].strip()
-                    # keep only digits at start
-                    score_digits = "".join(
-                        ch for ch in score_candidate if ch.isdigit())
-                    if score_digits:
-                        score_value = int(score_digits)
-                        score_value = max(0, min(100, score_value))
-                except Exception:
-                    score_value = None
-
-    return {
-        "analysis": analysis_section,
-        "risk": risk_level,
-        "risk_explanation": risk_explanation,
-        "score": score_value
-    }
 
 
 # Create your views here.
@@ -283,6 +203,8 @@ def chatbot(request):
             if request.user.is_authenticated:
                 chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
                 chat.save()
+
+                _ = trigger_auto_eval(request.user)
                 return JsonResponse({'message': message, 'response': response})
 
     return render(request, 'chatbot.html', {'chats': chats})
