@@ -1,15 +1,13 @@
-from celery import shared_task
 from celery import shared_task, current_app as celery_app
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from .models import Chat, Evaluation
-from .service import analyze_conversations
-import logging
 from django.conf import settings
 from kombu.exceptions import OperationalError
+import logging
+from .models import Chat, Evaluation
+from .service import analyze_conversations
 
 logger = logging.getLogger("chatbot.auto_tasks")
-
 User = get_user_model()
 
 def _collect_recent_chats(user, limit=20, only_after_last_eval=True):
@@ -26,38 +24,24 @@ def celery_available(timeout: float = 0.4) -> bool:
     try:
         with celery_app.connection_or_acquire() as conn:
             conn.ensure_connection(max_retries=1)
-
         replies = celery_app.control.ping(timeout=timeout)
-        ok = bool(replies)
-        if not ok:
-            logger.info("celery ping: no workers responding")
-        return ok
-    except OperationalError as e:
-        logger.info("celery unavailable (broker): %s", e)
+        return bool(replies)
+    except Exception:
         return False
-    except Exception as e:
-        logger.info("celery unavailable (other): %s", e)
-        return False
+
+def _normalize_risk(val: str) -> str:
+    v = (val or "low").strip().lower()
+    return v if v in ("high", "low") else "low"
 
 def _sync_evaluate(user, limit=20, min_required=1):
-    chats = _collect_recent_chats(user, limit=limit, only_after_last_eval=False)[0] \
-            if isinstance(_collect_recent_chats(user, limit=limit, only_after_last_eval=False), tuple) \
-            else _collect_recent_chats(user, limit=limit, only_after_last_eval=False)
-
+    chats = _collect_recent_chats(user, limit=limit, only_after_last_eval=False)
     if len(chats) < min_required:
-        logger.info("sync auto-eval skipped: not enough chats (<%d)", min_required)
-        return None
-
+        return {}
     try:
         result = analyze_conversations(chats) or {}
-    except Exception as e:
-        logger.exception("sync auto-eval analyze failed: %s", e)
-        return None
-
-    risk = (result.get("risk") or "low").strip().lower()
-    if risk not in ("high", "low"):
-        risk = "low"
-
+    except Exception:
+        return {}
+    risk = _normalize_risk(result.get("risk"))
     evaluation = Evaluation.objects.create(
         user=user,
         analysis=result.get("analysis", ""),
@@ -70,19 +54,15 @@ def _sync_evaluate(user, limit=20, min_required=1):
 
 def trigger_auto_eval(user, limit=20, min_required=1):
     if celery_available():
-        logger.info("auto-eval MODE=ASYNC (Celery)")
         res = run_evaluation_for_user.delay(user.id, limit=limit, min_required=min_required)
         if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
             try:
-                eager_result = res.get(timeout=15)
-                logger.info("eager auto-eval result: %s", eager_result)
+                eager_result = res.get(timeout=15) or {}
                 return eager_result
-            except Exception as e:
-                logger.exception("eager get() failed: %s", e)
-                return None
-        return None
+            except Exception:
+                return {}
+        return {}
     else:
-        logger.info("auto-eval MODE=SYNC (fallback)")
         return _sync_evaluate(user, limit=limit, min_required=min_required)
 
 @shared_task(bind=True, rate_limit="6/m")
@@ -90,19 +70,21 @@ def run_evaluation_for_user(self, user_id, limit=20, min_required=1):
     try:
         user = User.objects.get(id=user_id)
     except User.DoesNotExist:
-        return None
-
+        return {}
     chats = _collect_recent_chats(user, limit=limit, only_after_last_eval=True)
     if len(chats) < min_required:
-        return None
-
-    result = analyze_conversations(chats) or {}
+        return {}
+    try:
+        result = analyze_conversations(chats) or {}
+    except Exception:
+        return {}
+    risk = _normalize_risk(result.get("risk"))
     evaluation = Evaluation.objects.create(
         user=user,
         analysis=result.get("analysis", ""),
-        risk=result.get("risk", "low"),
+        risk=risk,
         risk_explanation=result.get("risk_explanation", ""),
         created_at=timezone.now(),
     )
-    logger.info("auto-eval OK: user=%s eval_id=%s risk=%s", user.id, evaluation.id, evaluation.risk)
-    return {"evaluation_id": evaluation.id, "risk": evaluation.risk}
+    logger.info("async auto-eval OK: user=%s eval_id=%s risk=%s", user.id, evaluation.id, risk)
+    return {"evaluation_id": evaluation.id, "risk": risk}

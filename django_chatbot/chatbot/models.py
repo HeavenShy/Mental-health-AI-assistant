@@ -65,3 +65,28 @@ class OrderIntent(models.Model):
 
     def __str__(self):
         return f"OrderIntent<{self.user.username}:{self.step}:{self.order_no or 'N/A'}>"
+
+
+class Appointment(models.Model):
+    STATUS_CHOICES = [
+        ('requested', 'Requested'),
+        ('confirmed', 'Confirmed'),
+        ('cancelled', 'Cancelled'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='appointments')
+    risk_level = models.CharField(max_length=10, choices=Evaluation.RISK_CHOICES)
+    reason = models.TextField(blank=True, default='')
+    preferred_time = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='requested')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'created_at']),
+        ]
+
+    def __str__(self):
+        when = self.preferred_time.isoformat() if self.preferred_time else 'TBD'
+        return f"Appointment<{self.user.username}:{self.risk_level}:{when}:{self.status}>"

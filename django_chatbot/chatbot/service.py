@@ -1,6 +1,11 @@
 from google import genai
 from google.genai import types
 from django.conf import settings
+import json
+import logging
+from django.core.mail import send_mail
+
+logger = logging.getLogger(__name__)
 
 Gemini_api_key = 'AIzaSyBJFFoPrvGMvCvw-G2kj6507W5gzpZ6MWU'
 client = genai.Client(api_key=Gemini_api_key)
@@ -72,3 +77,28 @@ def analyze_conversations(chats):
         "risk": risk_level,
         "risk_explanation": risk_explanation
     }
+
+def notify_institution(user, risk: str, reason: str):
+    """
+    将高风险事件通知机构（邮件）。需要在 settings 配置邮件。
+    """
+    payload = {
+        "username": user.username,
+        "email": user.email,
+        "risk": risk,
+        "reason": reason,
+    }
+    subject = f"[ALERT] High Risk User: {user.username}"
+    body = json.dumps(payload, ensure_ascii=False, indent=2)
+
+    try:
+        send_mail(
+            subject,
+            body,
+            settings.DEFAULT_FROM_EMAIL,                          # 发件人
+            [getattr(settings, "INSTITUTION_EMAIL", "yhcai1005@outlook.com")],  # 机构邮箱
+            fail_silently=False,
+        )
+        logger.info("Email alert sent to institution")
+    except Exception as e:
+        logger.exception("Email alert failed: %s", e)

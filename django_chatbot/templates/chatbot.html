@@ -272,6 +272,41 @@
   </form>
 </div>
 
+<!-- High-risk appointment modal -->
+<div class="modal fade" id="highRiskModal" tabindex="-1" role="dialog" aria-labelledby="highRiskModalLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'book_appointment' %}">
+        {% csrf_token %}
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="highRiskModalLabel">⚠️ High Risk Detected</h5>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p>Our system detected a high risk level. Would you like to schedule a consultation?</p>
+          <div class="mb-3">
+            <label for="preferred_time">Select Date and Time</label>
+            <input type="datetime-local" id="preferred_time" name="preferred_time" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label for="reason">Reason for Appointment</label>
+            <textarea id="reason" name="reason" class="form-control" placeholder="e.g., Feeling anxious..." required></textarea>
+          </div>
+          <!-- values filled by JS when high risk -->
+          <input type="hidden" id="riskHidden" name="risk" value="">
+          <input type="hidden" id="evalIdHidden" name="evaluation_id" value="">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Book Appointment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>    
+    
 <!-- Add Font Awesome for icons -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
 
@@ -330,6 +365,51 @@
 
         // Scroll to the bottom after receiving the response
         messagesList.scrollTop = messagesList.scrollHeight;
+        // 立即弹窗（同步拿到结果）
+if (data && data.show_high_risk) {
+  const riskInput = document.getElementById('riskHidden');
+  const evalInput = document.getElementById('evalIdHidden');
+  if (riskInput) riskInput.value = data.risk || 'high';
+  if (evalInput) evalInput.value = data.evaluation_id || '';
+  if (window.$ && $('#highRiskModal').modal) {
+    $('#highRiskModal').modal('show');
+  } else {
+    alert('High risk detected. Please consider booking an appointment.');
+  }
+  return;
+}
+
+// 异步：开始轮询补弹
+if (data && data.eval_pending && data.since) {
+  const since = data.since;
+  let tries = 0;
+  const maxTries = 6;     // 轮询 6 次
+  const intervalMs = 2000; // 每 2s 一次
+
+  const timer = setInterval(() => {
+    fetch(`/api/eval-status/?since=${encodeURIComponent(since)}`)
+      .then(r => r.json())
+      .then(s => {
+        if (s.ready) {
+          clearInterval(timer);
+          if ((s.risk || '').toLowerCase() === 'high') {
+            const riskInput = document.getElementById('riskHidden');
+            const evalInput = document.getElementById('evalIdHidden');
+            if (riskInput) riskInput.value = 'high';
+            if (evalInput) evalInput.value = s.evaluation_id || '';
+            if (window.$ && $('#highRiskModal').modal) {
+              $('#highRiskModal').modal('show');
+            } else {
+              alert('High risk detected. Please consider booking an appointment.');
+            }
+          }
+        } else if (++tries >= maxTries) {
+          clearInterval(timer); // 超时停止
+        }
+      })
+      .catch(() => { clearInterval(timer); });
+  }, intervalMs);
+}
       });
 
     // Scroll to the bottom after sending a message

@@ -81,4 +81,59 @@
   </div>
   {% endif %}
 </div>
+    
+<!-- 高风险预约弹窗（Bootstrap 4 版本） -->
+<div class="modal fade" id="highRiskModal" tabindex="-1" role="dialog" aria-labelledby="highRiskModalLabel" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <form method="POST" action="{% url 'book_appointment' %}">
+        {% csrf_token %}
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title" id="highRiskModalLabel">⚠️ High Risk Detected</h5>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p>Our system detected a high risk level in your recent evaluation. Would you like to schedule a consultation?</p>
+          <div class="mb-3">
+            <label for="preferred_time">Select Date and Time</label>
+            <input type="datetime-local" id="preferred_time" name="preferred_time" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label for="reason">Reason for Appointment</label>
+            <textarea id="reason" name="reason" class="form-control"
+                      placeholder="e.g., Feeling anxious, need mental health advice..." required></textarea>
+          </div>
+          <!-- 传回风险与评估ID，便于后端关联 -->
+          <input type="hidden" name="risk" value="{{ evaluation.risk }}">
+          <input type="hidden" name="evaluation_id" value="{{ evaluation.id }}">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Book Appointment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // 调试输出，确认模板变量传入
+    console.log('show_high_risk_modal={{ show_high_risk_modal|yesno:"true,false" }}, risk={{ evaluation.risk }}');
+
+    {% if show_high_risk_modal and evaluation and evaluation.risk == 'high' %}
+      // Bootstrap 4 的弹窗调用方式（依赖 jQuery）
+      var $modal = $('#highRiskModal');
+      if ($modal && $modal.modal) {
+        $modal.modal('show');
+      } else {
+        alert("High risk detected. Please consider booking an appointment.");
+      }
+    {% endif %}
+  });
+</script>
 {% endblock %}

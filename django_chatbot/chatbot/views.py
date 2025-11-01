@@ -1,9 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
+from django.contrib import messages
+from django.views.decorators.http import require_POST
+from django.utils.dateparse import parse_datetime
 from django.db.models import Avg
 from google import genai
 from google.genai import types
-from .models import Chat, Evaluation, OrderIntent
+from .models import Chat, Evaluation, OrderIntent, Appointment
 from .services.flow import (
     want_to_buy_drug, is_valid_phone, is_valid_address,
     normalize_pay, generate_order_no, send_order_email, pay_display, PAY_HINT
@@ -20,7 +23,10 @@ from django.utils import timezone
 from .auto_tasks import run_evaluation_for_user
 from .service import ask_AI
 from .service import analyze_conversations
+from .service import notify_institution
 from .auto_tasks import trigger_auto_eval
+from django.core.mail import send_mail
+from django.conf import settings
 
 Gemini_api_key = 'AIzaSyBJFFoPrvGMvCvw-G2kj6507W5gzpZ6MWU'
 client = genai.Client(api_key=Gemini_api_key)
@@ -204,8 +210,29 @@ def chatbot(request):
                 chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
                 chat.save()
 
-                _ = trigger_auto_eval(request.user)
-                return JsonResponse({'message': message, 'response': response})
+                # 记录“发起评估”的时间，用于只查询这条消息之后产生的评估
+                since = timezone.now()
+
+                result = trigger_auto_eval(request.user) or {}
+                risk = (result.get('risk') or '').lower()
+
+                # 情况A：同步/即时得到了高风险 → 立刻让前端弹窗
+                if risk == 'high':
+                    return JsonResponse({
+                        'message': message,
+                        'response': response,
+                        'show_high_risk': True,  # <- 前端用这个键判断是否立刻弹窗
+                        'evaluation_id': result.get('evaluation_id'),
+                        'risk': 'high',
+                    })
+
+                # 情况B：异步尚未完成 → 告诉前端：稍后轮询
+                return JsonResponse({
+                    'message': message,
+                    'response': response,
+                    'eval_pending': True,  # <- 前端据此开启轮询
+                    'since': since.isoformat(),  # ISO 时间戳，后端据此过滤“之后”的评估
+                })
 
     return render(request, 'chatbot.html', {'chats': chats})
 
@@ -235,8 +262,70 @@ def evaluate(request):
     )
     evaluation.save()
 
-    # Redirect to the evaluation page
-    return render(request, 'evaluation.html', {'evaluation': evaluation})
+    show_modal = False
+    if evaluation.risk == 'high':
+        show_modal = True
+        try:
+            notify_institution(request.user, evaluation.risk, evaluation.risk_explanation)
+            messages.info(request, "High risk detected. We have notified the institution.")
+        except Exception as e:
+            messages.warning(request, f"Failed to notify institution: {e}")
+
+    return render(request, 'evaluation.html', {
+        'evaluation': evaluation,
+        'show_high_risk_modal': show_modal,  # 模板用这个条件显示弹窗
+    })
+
+@require_POST
+@login_required
+def book_appointment(request):
+    """
+    接收前端弹窗提交：预约时间 + 给医生的说明
+    依赖 models.Appointment
+    """
+    dt_str = (request.POST.get("preferred_time") or "").strip()  # <input type="datetime-local">
+    reason = (request.POST.get("reason") or "").strip()
+    risk   = (request.POST.get("risk") or "high").strip().lower()
+
+    # 解析用户选择的时间（支持 2025-11-01T14:30 这种格式）
+    preferred = parse_datetime(dt_str)
+    if not preferred:
+        messages.error(request, "Invalid datetime format.")
+        return redirect("evaluation_history")
+    if timezone.is_naive(preferred):
+        preferred = timezone.make_aware(preferred, timezone.get_current_timezone())
+
+    appt = Appointment.objects.create(
+        user=request.user,
+        risk_level=risk,
+        reason=reason,
+        preferred_time=preferred,
+        status="requested",
+    )
+
+    if getattr(settings, "EMAIL_BACKEND", "").endswith("console.EmailBackend"):
+        to_addr = request.user.email or "test@example.com"
+        subject = "[MH Assistant] New appointment request"
+        if timezone.is_aware(preferred):
+            pref_str = timezone.localtime(preferred).strftime("%Y-%m-%d %H:%M")
+        else:
+            pref_str = preferred.strftime("%Y-%m-%d %H:%M")
+
+        body = (
+            f"User: {request.user.username}\n"
+            f"Risk: {risk}\n"
+            f"Preferred: {pref_str}\n"
+            f"Reason: {reason}\n"
+            f"Appointment ID: {appt.id}\n"
+        )
+        try:
+            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [to_addr], fail_silently=False)
+            messages.info(request, "A confirmation email has been printed to the Django console.")
+        except Exception as e:
+            messages.warning(request, f"Email send failed: {e}")
+
+    messages.success(request, "Appointment request submitted.")
+    return redirect("evaluation_history")
 
 
 @login_required
@@ -335,3 +424,25 @@ def register(request):
 def logout(request):
     auth.logout(request)
     return redirect('login')
+
+@login_required
+def eval_status_since(request):
+    since_str = request.GET.get('since', '')
+    dt = parse_datetime(since_str) if since_str else None
+
+    if dt and timezone.is_naive(dt):
+        dt = timezone.make_aware(dt, timezone.get_current_timezone())
+
+    qs = Evaluation.objects.filter(user=request.user)
+    if dt:
+        qs = qs.filter(created_at__gte=dt)
+
+    last = qs.order_by('-created_at').first()
+    if not last:
+        return JsonResponse({'ready': False})
+
+    return JsonResponse({
+        'ready': True,
+        'risk': last.risk,
+        'evaluation_id': last.id,
+    })

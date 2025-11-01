@@ -19,4 +19,6 @@ urlpatterns = [
     path('evaluation/trend/', views.evaluation_trend, name='evaluation_trend'),
     path('evaluation/trend/data/', views.evaluation_trend_data,
          name='evaluation_trend_data'),
+    path('appointments/book/', views.book_appointment, name='book_appointment'),
+    path('api/eval-status/', views.eval_status_since, name='eval_status_since'),
 ]
