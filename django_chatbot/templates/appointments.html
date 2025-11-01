@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% load tz %}
+
+{% block title %}My Appointments{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h3 class="mb-3">My Appointments</h3>
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-{{ m.tags }}">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if appointments %}
+  <div class="table-responsive">
+    <table class="table table-striped align-middle">
+      <thead class="thead-light">
+        <tr>
+          <th>ID</th>
+          <th>Risk</th>
+          <th>Preferred Time</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th style="width:120px;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in appointments %}
+        <tr>
+          <td>#{{ a.id }}</td>
+          <td>
+            <span class="badge {% if a.risk_level == 'high' %}badge-danger{% else %}badge-success{% endif %}">
+              {{ a.risk_level|title }}
+            </span>
+          </td>
+          <td>{{ a.preferred_time|localtime|date:"Y-m-d H:i" }}</td>
+          <td>{{ a.reason }}</td>
+          <td>
+            <span class="badge
+              {% if a.status == 'requested' %}badge-info
+              {% elif a.status == 'confirmed' %}badge-primary
+              {% elif a.status == 'completed' %}badge-secondary
+              {% elif a.status == 'cancelled' %}badge-dark
+              {% else %}badge-light{% endif %}">
+              {{ a.status|title }}
+            </span>
+          </td>
+          <td>
+            {% if a.status != 'cancelled' and a.status != 'completed' %}
+            <form action="{% url 'cancel_appointment' a.id %}" method="post" style="display:inline;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+            </form>
+            {% else %}
+              <button class="btn btn-sm btn-outline-secondary" disabled>—</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="alert alert-light">No appointments yet.</div>
+  {% endif %}
+
+  <a class="btn btn-secondary" href="{% url 'evaluation_history' %}">Back to Evaluations</a>
+  <a class="btn btn-primary" href="{% url 'chatbot' %}">Back to Chat</a>
+</div>
+{% endblock %}

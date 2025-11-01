@@ -325,7 +325,7 @@ def book_appointment(request):
             messages.warning(request, f"Email send failed: {e}")
 
     messages.success(request, "Appointment request submitted.")
-    return redirect("evaluation_history")
+    return redirect("appointments")
 
 
 @login_required
@@ -446,3 +446,24 @@ def eval_status_since(request):
         'risk': last.risk,
         'evaluation_id': last.id,
     })
+
+@login_required
+def appointments_list(request):
+    qs = (Appointment.objects
+          .filter(user=request.user)
+          .order_by('-created_at'))  # 或按 preferred_time 排
+    return render(request, 'appointments.html', {'appointments': qs})
+
+@login_required
+def cancel_appointment(request, pk):
+    appt = get_object_or_404(Appointment, id=pk, user=request.user)
+    if request.method == 'POST':
+        if appt.status not in ('cancelled', 'completed'):
+            appt.status = 'cancelled'
+            appt.save()
+            messages.success(request, 'Your appointment has been cancelled.')
+        else:
+            messages.info(request, 'This appointment cannot be cancelled.')
+        return redirect('appointments')
+    # GET 也直接回列表（或做确认页）
+    return redirect('appointments')
