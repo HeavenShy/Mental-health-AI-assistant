@@ -23,4 +23,5 @@ urlpatterns = [
     path('api/eval-status/', views.eval_status_since, name='eval_status_since'),
     path('appointments/', views.appointments_list, name='appointments'),
     path('appointments/<int:pk>/cancel/', views.cancel_appointment, name='cancel_appointment'),
+    path('orders/', views.orders_list, name='orders'),
 ]
