@@ -48,9 +48,10 @@ def _sync_evaluate(user, limit=20, min_required=1):
         analysis=result.get("analysis", ""),
         risk=risk,
         risk_explanation=result.get("risk_explanation", ""),
+        score=result.get("score"),
         created_at=timezone.now(),
     )
-    logger.info("sync auto-eval OK: user=%s eval_id=%s risk=%s", user.id, evaluation.id, risk)
+    logger.info("sync auto-eval OK: user=%s eval_id=%s risk=%s score=%s", user.id, evaluation.id, risk, evaluation.score)
     return {"evaluation_id": evaluation.id, "risk": risk}
 
 def trigger_auto_eval(user, limit=20, min_required=1):
@@ -85,9 +86,10 @@ def run_evaluation_for_user(self, user_id, limit=20, min_required=1):
         analysis=result.get("analysis", ""),
         risk=risk,
         risk_explanation=result.get("risk_explanation", ""),
+        score=result.get("score"),
         created_at=timezone.now(),
     )
-    logger.info("async auto-eval OK: user=%s eval_id=%s risk=%s", user.id, evaluation.id, risk)
+    logger.info("async auto-eval OK: user=%s eval_id=%s risk=%s score=%s", user.id, evaluation.id, risk, evaluation.score)
     try:
         if risk == "high":
             to_addrs = []

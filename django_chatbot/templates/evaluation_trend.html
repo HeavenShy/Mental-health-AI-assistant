@@ -50,9 +50,52 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
+    // Register custom plugin to show data labels
+    const dataLabelPlugin = {
+        id: 'dataLabels',
+        afterDatasetsDraw: (chart) => {
+            const { ctx } = chart;
+            ctx.save();
+
+            chart.data.datasets.forEach((dataset, datasetIndex) => {
+                const meta = chart.getDatasetMeta(datasetIndex);
+                meta.data.forEach((point, index) => {
+                    const value = dataset.data[index];
+                    // Only draw label if value exists
+                    if (value !== null && value !== undefined && !isNaN(value)) {
+                        const x = point.x;
+                        const y = point.y;
+
+                        // Set text style
+                        ctx.font = 'bold 12px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+
+                        // Draw background for better visibility
+                        const text = value.toFixed(1);
+                        const textMetrics = ctx.measureText(text);
+                        const textWidth = textMetrics.width;
+                        const textHeight = 12;
+
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                        ctx.fillRect(x - textWidth/2 - 4, y - textHeight - 6, textWidth + 8, textHeight + 4);
+
+                        // Draw text
+                        ctx.fillStyle = '#4e73df';
+                        ctx.fillText(text, x, y - 6);
+                    }
+                });
+            });
+
+            ctx.restore();
+        }
+    };
+
     async function loadTrend() {
         const res = await fetch('{% url "evaluation_trend_data" %}');
         const json = await res.json();
+
+        console.log('Trend data received:', json); // Debug log
 
         const ctx = document.getElementById('trendChart');
         const data = {
@@ -65,22 +108,72 @@
                 backgroundColor: 'rgba(78, 115, 223, 0.15)',
                 fill: true,
                 tension: 0.25,
-                pointRadius: 4,
-                pointHoverRadius: 6
+                pointRadius: 5,
+                pointHoverRadius: 7,
+                pointBackgroundColor: '#4e73df',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2
             }]
         };
 
-        new Chart(ctx, {
+        const chart = new Chart(ctx, {
             type: 'line',
-            data,
+            data: data,
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    y: { min: 0, max: 100, ticks: { stepSize: 10 } }
+                    y: {
+                        min: 0,
+                        max: 100,
+                        ticks: { stepSize: 10 },
+                        title: {
+                            display: true,
+                            text: 'Score'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Date'
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        enabled: true,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed.y !== null && context.parsed.y !== undefined) {
+                                    label += context.parsed.y.toFixed(2);
+                                } else {
+                                    label += 'No data';
+                                }
+                                return label;
+                            }
+                        }
+                    },
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    }
+                },
+                elements: {
+                    point: {
+                        hoverRadius: 7,
+                        hoverBorderWidth: 3
+                    }
                 }
-            }
+            },
+            plugins: [dataLabelPlugin]
         });
+
+        // Force update to ensure labels are drawn
+        chart.update();
     }
 
     loadTrend();

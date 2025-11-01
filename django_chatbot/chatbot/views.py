@@ -19,6 +19,7 @@ from django.contrib.auth.decorators import login_required
 from .models import Chat, Evaluation
 
 from django.utils import timezone
+from datetime import timedelta
 
 from .auto_tasks import run_evaluation_for_user
 from .service import ask_AI
@@ -377,24 +378,66 @@ def evaluation_trend(request):
 
 @login_required
 def evaluation_trend_data(request):
-    # Last 7 days including today
-    end = timezone.now().date()
-    start = end - timezone.timedelta(days=6)
-    qs = (Evaluation.objects
-          .filter(user=request.user, created_at__date__range=(start, end), score__isnull=False)
-          .values('created_at__date')
-          .annotate(avg_score=Avg('score'))
-          .order_by('created_at__date'))
+    # Last 7 days including today - use system local date
+    from datetime import date, datetime
 
-    # Ensure all days are present
-    day_to_score = {item['created_at__date']: round(
-        item['avg_score'], 2) for item in qs}
+    # Get today's date in system local timezone
+    end = date.today()  # System local date (not Django's TIME_ZONE)
+    start = end - timedelta(days=6)
+
+    # Query all evaluations with scores (we'll filter by date in Python)
+    evaluations = Evaluation.objects.filter(
+        user=request.user,
+        score__isnull=False
+    ).order_by('created_at')
+
+    # Build day_to_score mapping using system local dates
+    # Convert evaluation timestamps to system local dates for comparison
+    day_to_score = {}
+
+    # Get system local timezone (not Django's TIME_ZONE)
+    # Use datetime.now() to get current time in system timezone
+    system_now = datetime.now()
+    system_tz = system_now.astimezone().tzinfo
+
+    for evaluation in evaluations:
+        # Django's created_at is timezone-aware (usually UTC when USE_TZ=True)
+        eval_aware = evaluation.created_at
+        if eval_aware.tzinfo is None:
+            # If somehow naive, make it aware using Django's timezone first
+            eval_aware = timezone.make_aware(eval_aware)
+
+        # Convert to system local timezone (not Django's TIME_ZONE setting)
+        # This matches the timezone used by date.today()
+        eval_local = eval_aware.astimezone(system_tz)
+        eval_date = eval_local.date()
+
+        # Filter by date range
+        if start <= eval_date <= end:
+            if eval_date not in day_to_score:
+                day_to_score[eval_date] = []
+            day_to_score[eval_date].append(evaluation.score)
+
+    # Calculate average scores for each day
+    for date_key in day_to_score:
+        scores = day_to_score[date_key]
+        if scores:  # Ensure scores list is not empty
+            day_to_score[date_key] = round(sum(scores) / len(scores), 2)
+        else:
+            day_to_score[date_key] = None
+
+    # Build labels and data for all 7 days
     labels = []
     data = []
     for i in range(7):
-        day = start + timezone.timedelta(days=i)
+        day = start + timedelta(days=i)
         labels.append(day.strftime('%m-%d'))
-        data.append(day_to_score.get(day, None))
+        score = day_to_score.get(day, None)
+        # Ensure we return a number or null (not None string)
+        if score is not None:
+            data.append(float(score))
+        else:
+            data.append(None)
 
     return JsonResponse({
         'labels': labels,
