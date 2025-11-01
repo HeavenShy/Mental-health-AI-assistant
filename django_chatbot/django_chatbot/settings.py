@@ -37,7 +37,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'chatbot',
+    'chatbot.apps.ChatbotConfig',
 ]
 
 MIDDLEWARE = [
@@ -153,16 +153,18 @@ LOGGING = {
 }
 
 
-# EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-# EMAIL_HOST = "smtp.gmail.com"
-# EMAIL_PORT = 587
-# EMAIL_USE_TLS = True
-# EMAIL_HOST_USER = "zhux60036@gmail.com"
-# EMAIL_HOST_PASSWORD = "uwai vsba xhad cvgm"
-# DEFAULT_FROM_EMAIL = "zhux60036@gmail.com"
-# EMAIL_TIMEOUT = 20
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = "zhux60036@gmail.com"
+EMAIL_HOST_PASSWORD = "uwai vsba xhad cvgm"
+DEFAULT_FROM_EMAIL = "zhux60036@gmail.com"
+EMAIL_TIMEOUT = 20
+ALERT_EMAIL = 'yhcai1005@outlook.com'
 
 
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-DEFAULT_FROM_EMAIL = "no-reply@example.com"
-INSTITUTION_EMAIL = "yhcai1005@outlook.com"
+# EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# DEFAULT_FROM_EMAIL = "no-reply@example.com"
+# INSTITUTION_EMAIL = "yhcai1005@outlook.com"
+# ALERT_EMAIL_TO = ['yhcai1005@outlook.com']

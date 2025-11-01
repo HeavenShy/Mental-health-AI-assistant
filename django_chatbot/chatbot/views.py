@@ -300,26 +300,55 @@ def book_appointment(request):
         status="requested",
     )
 
-    if getattr(settings, "EMAIL_BACKEND", "").endswith("console.EmailBackend"):
-        to_addr = request.user.email or "test@example.com"
-        subject = "[MH Assistant] New appointment request"
-        if timezone.is_aware(preferred):
-            pref_str = timezone.localtime(preferred).strftime("%Y-%m-%d %H:%M")
-        else:
-            pref_str = preferred.strftime("%Y-%m-%d %H:%M")
 
-        body = (
-            f"User: {request.user.username}\n"
-            f"Risk: {risk}\n"
-            f"Preferred: {pref_str}\n"
-            f"Reason: {reason}\n"
-            f"Appointment ID: {appt.id}\n"
-        )
+    user_email = (request.user.email or "").strip()
+
+    care_email = getattr(settings, "CARE_TEAM_EMAIL", "").strip()
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", None) or getattr(settings, "EMAIL_HOST_USER", None)
+
+
+    pref_str = timezone.localtime(preferred).strftime("%Y-%m-%d %H:%M %Z") if timezone.is_aware(preferred) \
+        else preferred.strftime("%Y-%m-%d %H:%M")
+
+    subject_user = "Appointment request received"
+    body_user = (
+        f"Dear {request.user.username},\n\n"
+        f"Your appointment request has been received.\n"
+        f"- Risk level: {risk}\n"
+        f"- Preferred time: {pref_str}\n"
+        f"- Reason: {reason}\n"
+        f"- Appointment ID: {appt.id}\n\n"
+        f"We will contact you soon."
+    )
+
+    subject_care = "[MH Assistant] New appointment request"
+    body_care = (
+        f"A new appointment request was submitted.\n"
+        f"- User: {request.user.username} (id={request.user.id}, email={user_email})\n"
+        f"- Risk level: {risk}\n"
+        f"- Preferred time: {pref_str}\n"
+        f"- Reason: {reason}\n"
+        f"- Appointment ID: {appt.id}\n"
+    )
+
+
+    if getattr(settings, "EMAIL_BACKEND", "").endswith("console.EmailBackend"):
+        messages.info(request, "Email backend is console: emails are printed to the Django console.")
+
+
+
+    if user_email and from_email:
         try:
-            send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [to_addr], fail_silently=False)
-            messages.info(request, "A confirmation email has been printed to the Django console.")
+            send_mail(subject_user, body_user, from_email, [user_email], fail_silently=False)
         except Exception as e:
-            messages.warning(request, f"Email send failed: {e}")
+            messages.warning(request, f"User email failed: {e}")
+
+
+    if care_email and from_email:
+        try:
+            send_mail(subject_care, body_care, from_email, [care_email], fail_silently=False)
+        except Exception as e:
+            messages.warning(request, f"Care team email failed: {e}")
 
     messages.success(request, "Appointment request submitted.")
     return redirect("appointments")

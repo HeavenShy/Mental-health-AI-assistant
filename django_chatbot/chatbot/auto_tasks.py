@@ -2,6 +2,7 @@ from celery import shared_task, current_app as celery_app
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.conf import settings
+from django.core.mail import send_mail
 from kombu.exceptions import OperationalError
 import logging
 from .models import Chat, Evaluation
@@ -87,4 +88,42 @@ def run_evaluation_for_user(self, user_id, limit=20, min_required=1):
         created_at=timezone.now(),
     )
     logger.info("async auto-eval OK: user=%s eval_id=%s risk=%s", user.id, evaluation.id, risk)
+    try:
+        if risk == "high":
+            to_addrs = []
+            if getattr(user, "email", None):
+                to_addrs.append(user.email)
+            fallback = getattr(settings, "ALERT_EMAIL", None)
+            if fallback and fallback not in to_addrs:
+                to_addrs.append(fallback)
+
+            if to_addrs:
+                subject = "[MH Assistant] HIGH RISK ALERT (Celery)"
+
+                ts = timezone.localtime(evaluation.created_at).strftime("%Y-%m-%d %H:%M")
+                detail = (evaluation.risk_explanation or evaluation.analysis or "").strip()
+                body = (
+                    f"User: {user.username}\n"
+                    f"Risk: HIGH\n"
+                    f"Time: {ts}\n"
+                    f"Evaluation ID: {evaluation.id}\n"
+                    f"Details:\n{detail}\n"
+                )
+
+                logger.warning(
+                    "🚨 [Celery] HIGH RISK detected (eval=%s user=%s). Email to: %s",
+                    evaluation.id, user.id, ", ".join(to_addrs)
+                )
+                send_mail(
+                    subject,
+                    body,
+                    settings.DEFAULT_FROM_EMAIL,
+                    to_addrs,
+                    fail_silently=False,
+                )
+                logger.info("[Celery] high-risk alert email sent.")
+            else:
+                logger.warning("[Celery] HIGH risk but no recipient email.")
+    except Exception as e:
+        logger.exception("[Celery] alert send failed: %s", e)
     return {"evaluation_id": evaluation.id, "risk": risk}

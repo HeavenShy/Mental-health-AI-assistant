@@ -212,7 +212,7 @@
   </div>
   {% endif %}
 
-  <div class="messages-box">
+  <div class="messages-box" id="messagesBox">
     {% if error_message %}
     <div class="error-message">
       {{ error_message }}
@@ -314,9 +314,15 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
 
 <script>
-  const messagesList = document.querySelector('.messages-list');
+    const messagesBox  = document.getElementById('messagesBox');
+  const messagesList = messagesBox.querySelector('.messages-list');
   const messageForm = document.querySelector('#message-form');
   const messageInput = document.querySelector('.message-input');
+  
+  function scrollToBottom() {
+  messagesBox.scrollTop = messagesBox.scrollHeight;                      // A. 直接滚到底
+  // messagesList.lastElementChild?.scrollIntoView({ behavior: 'instant' }); // B. 滚到最后一条
+}
 
   messageForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -338,6 +344,7 @@
             </div>
         </div>`;
     messagesList.appendChild(messageItem);
+    scrollToBottom();
 
     messageInput.value = '';
 
@@ -365,6 +372,7 @@
         </div>
           `;
         messagesList.appendChild(messageItem);
+        scrollToBottom();
 
         // Scroll to the bottom after receiving the response
         messagesList.scrollTop = messagesList.scrollHeight;
@@ -420,8 +428,6 @@ if (data && data.eval_pending && data.since) {
   });
 
   // Scroll to the bottom of the messages list when the page loads
-  window.addEventListener('load', () => {
-    messagesList.scrollTop = messagesList.scrollHeight;
-  });
+  window.addEventListener('load', scrollToBottom);
 </script>
 {% endblock %}
