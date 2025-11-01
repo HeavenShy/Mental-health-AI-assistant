@@ -82,7 +82,7 @@
   {% endif %}
 </div>
     
-<!-- 高风险预约弹窗（Bootstrap 4 版本） -->
+
 <div class="modal fade" id="highRiskModal" tabindex="-1" role="dialog" aria-labelledby="highRiskModalLabel" aria-hidden="true">
   <div class="modal-dialog" role="document">
     <div class="modal-content">
@@ -122,11 +122,11 @@
 {% block scripts %}
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    // 调试输出，确认模板变量传入
+    
     console.log('show_high_risk_modal={{ show_high_risk_modal|yesno:"true,false" }}, risk={{ evaluation.risk }}');
 
     {% if show_high_risk_modal and evaluation and evaluation.risk == 'high' %}
-      // Bootstrap 4 的弹窗调用方式（依赖 jQuery）
+      
       var $modal = $('#highRiskModal');
       if ($modal && $modal.modal) {
         $modal.modal('show');

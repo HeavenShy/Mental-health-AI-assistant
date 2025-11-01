@@ -210,28 +210,28 @@ def chatbot(request):
                 chat = Chat(user=request.user, message=message, response=response, created_at=timezone.now())
                 chat.save()
 
-                # 记录“发起评估”的时间，用于只查询这条消息之后产生的评估
+
                 since = timezone.now()
 
                 result = trigger_auto_eval(request.user) or {}
                 risk = (result.get('risk') or '').lower()
 
-                # 情况A：同步/即时得到了高风险 → 立刻让前端弹窗
+
                 if risk == 'high':
                     return JsonResponse({
                         'message': message,
                         'response': response,
-                        'show_high_risk': True,  # <- 前端用这个键判断是否立刻弹窗
+                        'show_high_risk': True,
                         'evaluation_id': result.get('evaluation_id'),
                         'risk': 'high',
                     })
 
-                # 情况B：异步尚未完成 → 告诉前端：稍后轮询
+
                 return JsonResponse({
                     'message': message,
                     'response': response,
-                    'eval_pending': True,  # <- 前端据此开启轮询
-                    'since': since.isoformat(),  # ISO 时间戳，后端据此过滤“之后”的评估
+                    'eval_pending': True,
+                    'since': since.isoformat(),
                 })
 
     return render(request, 'chatbot.html', {'chats': chats})
@@ -273,21 +273,18 @@ def evaluate(request):
 
     return render(request, 'evaluation.html', {
         'evaluation': evaluation,
-        'show_high_risk_modal': show_modal,  # 模板用这个条件显示弹窗
+        'show_high_risk_modal': show_modal,
     })
 
 @require_POST
 @login_required
 def book_appointment(request):
-    """
-    接收前端弹窗提交：预约时间 + 给医生的说明
-    依赖 models.Appointment
-    """
+
     dt_str = (request.POST.get("preferred_time") or "").strip()  # <input type="datetime-local">
     reason = (request.POST.get("reason") or "").strip()
     risk   = (request.POST.get("risk") or "high").strip().lower()
 
-    # 解析用户选择的时间（支持 2025-11-01T14:30 这种格式）
+
     preferred = parse_datetime(dt_str)
     if not preferred:
         messages.error(request, "Invalid datetime format.")
@@ -451,7 +448,7 @@ def eval_status_since(request):
 def appointments_list(request):
     qs = (Appointment.objects
           .filter(user=request.user)
-          .order_by('-created_at'))  # 或按 preferred_time 排
+          .order_by('-created_at'))
     return render(request, 'appointments.html', {'appointments': qs})
 
 @login_required
@@ -465,5 +462,4 @@ def cancel_appointment(request, pk):
         else:
             messages.info(request, 'This appointment cannot be cancelled.')
         return redirect('appointments')
-    # GET 也直接回列表（或做确认页）
     return redirect('appointments')

@@ -162,7 +162,7 @@ LOGGING = {
 # DEFAULT_FROM_EMAIL = "zhux60036@gmail.com"
 # EMAIL_TIMEOUT = 20
 
-# ——开发期：邮件打印到控制台，验证功能——
+
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "no-reply@example.com"
-INSTITUTION_EMAIL = "yhcai1005@outlook.com"   # 机构接收邮箱
+INSTITUTION_EMAIL = "yhcai1005@outlook.com"

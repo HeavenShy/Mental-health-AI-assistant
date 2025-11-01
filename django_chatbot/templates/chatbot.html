@@ -368,7 +368,7 @@
 
         // Scroll to the bottom after receiving the response
         messagesList.scrollTop = messagesList.scrollHeight;
-        // 立即弹窗（同步拿到结果）
+        
 if (data && data.show_high_risk) {
   const riskInput = document.getElementById('riskHidden');
   const evalInput = document.getElementById('evalIdHidden');
@@ -382,12 +382,12 @@ if (data && data.show_high_risk) {
   return;
 }
 
-// 异步：开始轮询补弹
+
 if (data && data.eval_pending && data.since) {
   const since = data.since;
   let tries = 0;
-  const maxTries = 6;     // 轮询 6 次
-  const intervalMs = 2000; // 每 2s 一次
+  const maxTries = 6;     
+  const intervalMs = 2000; 
 
   const timer = setInterval(() => {
     fetch(`/api/eval-status/?since=${encodeURIComponent(since)}`)

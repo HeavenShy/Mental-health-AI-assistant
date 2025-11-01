@@ -79,9 +79,6 @@ def analyze_conversations(chats):
     }
 
 def notify_institution(user, risk: str, reason: str):
-    """
-    将高风险事件通知机构（邮件）。需要在 settings 配置邮件。
-    """
     payload = {
         "username": user.username,
         "email": user.email,
@@ -95,8 +92,8 @@ def notify_institution(user, risk: str, reason: str):
         send_mail(
             subject,
             body,
-            settings.DEFAULT_FROM_EMAIL,                          # 发件人
-            [getattr(settings, "INSTITUTION_EMAIL", "yhcai1005@outlook.com")],  # 机构邮箱
+            settings.DEFAULT_FROM_EMAIL,
+            [getattr(settings, "INSTITUTION_EMAIL", "yhcai1005@outlook.com")],
             fail_silently=False,
         )
         logger.info("Email alert sent to institution")
