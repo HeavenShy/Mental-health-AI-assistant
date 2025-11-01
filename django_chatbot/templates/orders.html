@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% load tz %}
+
+{% block title %}My Orders{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <h3 class="mb-3">My Orders</h3>
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-{{ m.tags }}">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if orders %}
+  <div class="table-responsive">
+    <table class="table table-striped align-middle">
+      <thead class="thead-light">
+        <tr>
+          <th>ID</th>
+          <th>Drug Name</th>
+          <th>Address</th>
+          <th>Pay Method</th>
+          <th>Phone Number</th>
+          <th style="width:200px;">Order Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in orders %}
+        <tr>
+          <td>#{{ a.order_no }}</td>
+          <td>#{{ a.drug_name }}</td>
+          <td>#{{ a.address }}</td>
+          <td>#{{ a.pay_method }}</td>
+          <td>#{{ a.phone }}</td>
+          <td>#{{ a.created_at }}</td>
+
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="alert alert-light">No orders yet.</div>
+  {% endif %}
+
+{#  <a class="btn btn-secondary" href="{% url 'evaluation_history' %}">Back to Evaluations</a>#}
+  <a class="btn btn-primary" href="{% url 'chatbot' %}">Back to Chat</a>
+</div>
+{% endblock %}
