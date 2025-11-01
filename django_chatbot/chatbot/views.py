@@ -474,6 +474,13 @@ def eval_status_since(request):
     })
 
 @login_required
+def orders_list(request):
+    qs = (OrderIntent.objects
+          .filter(user=request.user)
+          .order_by('-created_at'))
+    return render(request, 'orders.html', {'orders': qs})
+
+@login_required
 def appointments_list(request):
     qs = (Appointment.objects
           .filter(user=request.user)
