@@ -7,7 +7,7 @@ from django.core.mail import send_mail
 
 logger = logging.getLogger(__name__)
 
-Gemini_api_key = 'AIzaSyBJFFoPrvGMvCvw-G2kj6507W5gzpZ6MWU'
+Gemini_api_key = 'API_KEY'
 client = genai.Client(api_key=Gemini_api_key)
 
 def ask_AI(message):
